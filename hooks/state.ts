@@ -25,6 +25,11 @@ let wash: readonly string[] | undefined
 
 export const currentWash = (): readonly string[] | undefined => wash
 
+// What the last try at reading a photo came to, for the panel to show under its field.
+let washNote = ''
+
+export const currentWashNote = (): string => washNote
+
 /** Sets the whole look for the settings in use and has everything drawn again. */
 async function show($: Dollar): Promise<void> {
   const preset = PRESETS[options.backdrop as PresetId]
@@ -70,6 +75,41 @@ export async function change($: Dollar, changed: Options): Promise<void> {
  * Answers what happened, in words for the person; a failure changes nothing.
  */
 export async function washFrom($: Dollar, typed: string): Promise<string> {
+  washNote = await readWash($, typed)
+  $.ui.invalidate('ui.render')
+
+  return washNote
+}
+
+/** Opens the Mac's own file chooser and reads the photo picked there. */
+export async function chooseWash($: Dollar): Promise<string> {
+  let picked = ''
+
+  try {
+    // Fixed text, no user input. The chooser waits for the person, so it gets two minutes.
+    const ran = await $.process.run(
+      ['/usr/bin/osascript', '-e', 'POSIX path of (choose file of type {"public.image"} with prompt "Choose a photo for Photo wash")'],
+      { timeoutMs: 120000 },
+    )
+
+    picked = ran.exitCode === 0 ? ran.stdout.trim() : ''
+  } catch (error) {
+    washNote = `The file chooser could not open (${error instanceof Error ? error.message : String(error)}).`
+    $.ui.invalidate('ui.render')
+
+    return washNote
+  }
+  if (picked === '') {
+    washNote = 'No photo chosen.'
+    $.ui.invalidate('ui.render')
+
+    return washNote
+  }
+
+  return washFrom($, picked)
+}
+
+async function readWash($: Dollar, typed: string): Promise<string> {
   let path = cleanPath(typed)
 
   if (path === '') {
@@ -95,7 +135,7 @@ export async function washFrom($: Dollar, typed: string): Promise<string> {
     const ran = await $.process.run(['/usr/bin/sips', '-s', 'format', 'bmp', '-z', String(ROWS), String(COLUMNS), source, '--out', shrunk])
 
     if (ran.exitCode !== 0) {
-      return `That file could not be read as a picture: ${path}`
+      return `That file could not be read as a picture: ${path} (${ran.stderr.trim().slice(0, 160)})`
     }
     const { base64 } = await $.fs.read(shrunk, { as: 'bytes' })
 

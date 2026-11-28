@@ -245,6 +245,10 @@ test('/glass-photo on a folder, which sips skips without failing, keeps the earl
   const answer = await $.command.run({ command: 'glass-photo', args: '/Users/me/Pictures' } as never)
 
   expect(answer.text).toBe('That file could not be read as a picture: /Users/me/Pictures')
+  const ui = await $.ui.mount(PANEL)
+
+  expect(await ui.find({ type: 'Text', text: answer.text ?? '' })).toBeDefined()
+  await ui.unmount()
   expect(kept.wash).toBeUndefined()
 })
 
@@ -254,5 +258,33 @@ test('two quick presses in the panel both stick', async ($, on) => {
 
   await Promise.all([ui.press({ key: 'blur:deep' }), ui.press({ key: 'strength:frosted' })])
   expect(kept.options).toEqual({ ...DEFAULTS, blur: 'deep', strength: 'frosted' })
+  await ui.unmount()
+})
+
+test('Choose a photo opens the chooser and reads the photo picked; cancelling changes nothing', async ($, on) => {
+  let picked = '/Users/me/Pictures/beach.jpg\n'
+  let code = 0
+
+  on('fs.exists', () => ({ value: true }))
+  on('fs.write', () => ({ value: undefined }))
+  on('process.run', (_, e) =>
+    e.argv[0] === '/usr/bin/osascript'
+      ? { value: { exitCode: code, stdout: picked, stderr: '' } as never }
+      : { value: { exitCode: 0, stdout: '', stderr: '' } as never },
+  )
+  on('fs.read', () => ({ value: { base64: SIPS } }))
+  const kept = await start($, on, {})
+  const ui = await $.ui.mount(PANEL)
+
+  code = 1
+  picked = ''
+  await ui.press({ key: 'photo:choose' })
+  expect(kept.wash).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'No photo chosen.' })).toBeDefined()
+  code = 0
+  picked = '/Users/me/Pictures/beach.jpg\n'
+  await ui.press({ key: 'photo:choose' })
+  expect((kept.options as { backdrop: string }).backdrop).toBe('photo-wash')
+  expect(await ui.find({ type: 'Text', text: 'Photo wash set from beach.jpg.' })).toBeDefined()
   await ui.unmount()
 })

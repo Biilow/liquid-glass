@@ -4,9 +4,9 @@ A theme mod for Claude Code sessions in the Claude desktop app. Panels frost ove
 
 Type `/glass` to open the settings panel: backdrop, tint, strength, blur, motion and glass messages. Changes apply at once and are remembered. `/glass motion lively` and the like set one from the keyboard, and `/glass reset` restores the defaults.
 
-Twenty-two backdrops and Photo wash, from felt and paper textures to shader scenes like water ripples, clouds and halftone. All art is drawn in code; no images are bundled.
+Twenty-two backdrops and Photo wash, from felt and paper textures to shader scenes like water ripples, clouds and halftone. All art is vector, drawn in code; several scenes began as AI-generated drawings, redrawn as vector. No image files are bundled.
 
-**Photo wash** makes a backdrop from a photo of yours: `/glass-photo ~/Pictures/beach.jpg`, or paste the path into the field under the backdrops in the panel. The photo is shrunk on your Mac to six colours with the built-in `sips` tool; only those colours are kept, and nothing is sent anywhere. macOS only.
+**Photo wash** makes a backdrop from a photo of yours: `/glass-photo ~/Pictures/beach.jpg`, or press **Choose a photo…** under the backdrops in the panel (or paste the path into the field beside it). The photo is shrunk on your Mac to six colours with the built-in `sips` tool; only those colours are kept, and nothing is sent anywhere. macOS only.
 
 ## Install
 

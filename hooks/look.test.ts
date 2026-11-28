@@ -66,7 +66,7 @@ test('every scene fits the limit, is pure vector, and rests without motion', () 
   }
 })
 
-test('blurred photos draws a wash in place of its own colours', () => {
+test('blurred photos draws a wash in place of its own picture', () => {
   const blurred = PRESETS['blurred-photos']!
   const wash = ['#010203', '#040506', '#070809', '#0a0b0c', '#0d0e0f', '#101112']
   const own = blurred.svg('still')
@@ -76,8 +76,8 @@ test('blurred photos draws a wash in place of its own colours', () => {
     expect(washed.includes(colour)).toBe(true)
     expect(own.includes(colour)).toBe(false)
   }
-  expect(washed.includes('#e8a87c')).toBe(false)
-  expect(own.includes('#e8a87c')).toBe(true)
+  expect(washed.includes('id="defocus"')).toBe(false)
+  expect(own.includes('id="defocus"')).toBe(true)
 })
 
 test('the first batch of Phase 2 is drawn', () => {

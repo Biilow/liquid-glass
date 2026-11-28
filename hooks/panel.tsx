@@ -5,7 +5,7 @@ import type { Options } from './options'
 import { PRESETS, PRESET_IDS } from './presets/index'
 import type { PresetId } from './presets/types'
 import { glassPreview } from './preview'
-import { change, current, currentWash, washFrom } from './state'
+import { change, current, currentWash, chooseWash, currentWashNote, washFrom } from './state'
 
 type Render = Parameters<Hook<'ui.render'>>
 
@@ -90,15 +90,30 @@ export function drawPanel($: Render[0], e: Render[1]) {
             )
           })}
         </Box>
+        <Box flexDirection="row" gap="sm" alignItems="center">
+          <Button key="photo:choose" onPress={async () => {
+            await chooseWash($)
+          }}>
+            Choose a photo…
+          </Button>
+          <Text size="caption" dimColor>
+            Makes the Photo wash backdrop from a photo of yours.
+          </Text>
+        </Box>
         <Input
           key="photo"
-          label="Photo wash from your own photo"
+          label="Or paste its full path"
           placeholder="~/Pictures/beach.jpg"
           submitLabel="use photo"
           onSubmit={async typed => {
-            $.ui.toast(await washFrom($, typed))
+            await washFrom($, typed)
           }}
         />
+        {currentWashNote() !== '' && (
+          <Text key="photo-note" size="caption" dimColor>
+            {currentWashNote()}
+          </Text>
+        )}
       </Box>
 
       <Box flexDirection="column" gap="xs">
