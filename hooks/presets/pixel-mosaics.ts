@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 const TILE = 30
@@ -30,7 +30,7 @@ export const pixelMosaics: Preset = {
     'text-muted': '#97b2b2',
   },
   minOpacity: 0.6,
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs: motion === 'still' ? `<pattern id="tiles" width="${TILE * 2}" height="${TILE * 2}" patternUnits="userSpaceOnUse">` +
@@ -40,7 +40,7 @@ export const pixelMosaics: Preset = {
         '.night{fill:#56608c;opacity:0;mix-blend-mode:multiply}' +
         '@media (prefers-color-scheme: dark){.night{opacity:1}}',
       body:
-        `<g transform="translate(-94 0) scale(1.33)">${ART}</g><rect class="night" width="${W}" height="${H}"/>` +
+        `${focused(focus, `<g transform="translate(-94 0) scale(1.33)">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>` +
         (motion === 'still' ? `<rect width="${W}" height="${H}" fill="url(#tiles)"/>` : ''),
     }),
 }

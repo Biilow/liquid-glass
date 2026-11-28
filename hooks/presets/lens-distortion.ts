@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 const PITCH = 64
@@ -31,7 +31,7 @@ export const lensDistortion: Preset = {
   },
   minOpacity: 0.6,
   // A ruled sheet over the picture. The shader looks at it through a slow fisheye.
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs:
@@ -41,7 +41,7 @@ export const lensDistortion: Preset = {
         '.night{fill:#4a3f8c;opacity:0;mix-blend-mode:multiply}.line{stroke:#ffffff;opacity:0.35}' +
         '@media (prefers-color-scheme: dark){.night{opacity:1}.line{stroke:#e6dcff;opacity:0.22}}',
       body:
-        `<g transform="translate(-94 0) scale(1.33)">${ART}</g><rect class="night" width="${W}" height="${H}"/>` +
+        `${focused(focus, `<g transform="translate(-94 0) scale(1.33)">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>` +
         `<rect width="${W}" height="${H}" fill="url(#rule)"/>`,
     }),
 }

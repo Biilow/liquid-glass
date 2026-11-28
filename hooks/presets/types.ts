@@ -44,5 +44,6 @@ export type Preset = {
   dark: Anchors
   /** Lowest glass opacity at which panels stay readable over this scene. */
   minOpacity: number
-  svg: (motion: Motion, wash?: readonly string[]) => string
+  /** `focus` softens a scene's still art by that much blur, in scene units; 0 or none leaves it sharp. */
+  svg: (motion: Motion, wash?: readonly string[], focus?: number) => string
 }

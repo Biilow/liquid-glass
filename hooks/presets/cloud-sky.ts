@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 // A sky of heaped clouds, used when the scene is held still. Traced 800 by 533, laid to fill the scene.
@@ -30,7 +30,7 @@ export const cloudSky: Preset = {
   },
   minOpacity: 0.55,
   // The shader paints its own drifting clouds over the plain sky. Held still, the sky keeps these drawn ones.
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs:
@@ -41,7 +41,7 @@ export const cloudSky: Preset = {
         '@media (prefers-color-scheme: dark){.hi{stop-color:#071226}.lo{stop-color:#1b3358}.night{opacity:1}}',
       body:
         motion === 'still'
-          ? `<g transform="${PLACE}">${ART}</g><rect class="night" width="${W}" height="${H}"/>`
+          ? `${focused(focus, `<g transform="${PLACE}">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>`
           : `<rect width="${W}" height="${H}" fill="url(#air)"/>`,
     }),
 }

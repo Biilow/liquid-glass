@@ -1,4 +1,4 @@
-import { glassOf, tintAnchors } from './look'
+import { focusOf, glassOf, tintAnchors, veilOver, withVeil } from './look'
 import type { Options } from './options'
 import { H, W } from './presets/svg'
 import type { Preset } from './presets/types'
@@ -21,7 +21,7 @@ const line = (x: number, y: number, w: number, strength = 0.42): string =>
  * panels frosted, tinted and blurred as the real ones will be.
  */
 export const glassPreview = (options: Options, preset: Preset, wash?: readonly string[]): string => {
-  const picture = preset.svg('still', wash)
+  const picture = withVeil(preset.svg('still', wash, focusOf(options)), veilOver(options, preset))
   const { blur, opacity } = glassOf(options, preset)
   const light = tintAnchors(preset.light, options.tint)
   const dark = tintAnchors(preset.dark, options.tint)

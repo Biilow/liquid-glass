@@ -5,6 +5,7 @@ import { drawPanel } from './panel'
 import { PRESETS, PRESET_IDS } from './presets/index'
 import type { PresetId } from './presets/types'
 import { change, current, currentWash, load, washFrom } from './state'
+import { focusOf, veilOver, withVeil } from './look'
 
 const NAME = 'liquid-glass'
 const COMMAND = 'glass'
@@ -54,7 +55,7 @@ export const register: Register = on => {
     }
     const { Shader, Svg } = $.ui.resolve(e)
     const { motion } = current()
-    const picture = <Svg source={preset.svg(motion, currentWash())} alt={`${preset.name} backdrop`} isInteractive />
+    const picture = <Svg source={withVeil(preset.svg(motion, currentWash(), focusOf(current())), veilOver(current(), preset))} alt={`${preset.name} backdrop`} isInteractive />
 
     if (preset.kind === 'svg' || motion === 'still') {
       return picture

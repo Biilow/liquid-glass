@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { buildLook, luminanceOf, tintAnchors } from './look'
+import { buildLook, focusOf, luminanceOf, tintAnchors, veilOf, veilOver, withVeil } from './look'
 import { DEFAULTS } from './options'
 import { cardFor } from './presets/cards'
 import { PRESETS, PRESET_IDS } from './presets/index'
@@ -9,16 +9,27 @@ import { glassPreview } from './preview'
 const P = PRESETS['grainy-gradients']!
 const TINTS = ['', '#000000', '#ffffff', '#ff0000', '#00ff88', '#ffee00', '#0033ff']
 
-test('glass maps strength and blur', () => {
+test('blur goes to the glass and strength to a veil over the whole backdrop', () => {
+  // The app frosts only the reading column and the sidebar. The veil frosts the rest
+  // just as strongly, so the glass adds only a touch on top and the window reads evenly.
   const { look } = buildLook({ ...DEFAULTS, strength: 'frosted', blur: 'deep' }, P)
 
-  expect(look.backdrop).toEqual({ scene: 'grainy-gradients', glass: { blur: 40, opacity: 0.8 } })
+  expect(look.backdrop).toEqual({ scene: 'grainy-gradients', glass: { blur: 40, opacity: 0.1 } })
+  expect(veilOf({ ...DEFAULTS, strength: 'frosted' }, P)).toBe(0.8)
 })
 
 test('clear never goes below the preset floor', () => {
-  const { look } = buildLook({ ...DEFAULTS, strength: 'clear' }, { ...P, minOpacity: 0.5 })
+  expect(veilOf({ ...DEFAULTS, strength: 'clear' }, { ...P, minOpacity: 0.5 })).toBe(0.5)
+})
 
-  expect(look.backdrop).toEqual({ scene: 'grainy-gradients', glass: { blur: 24, opacity: 0.5 } })
+test('the veil lies over every scene, in the tinted surface colour for each mode', () => {
+  for (const id of PRESET_IDS) {
+    const veiled = withVeil(PRESETS[id]!.svg('lively'), veilOver({ ...DEFAULTS, tint: '#ff8fb1' }, PRESETS[id]!))
+
+    expect(veiled.endsWith('<rect class="lg-veil" width="1600" height="1000" opacity="0.65"/></svg>')).toBe(true)
+    expect(veiled.includes('@media (prefers-color-scheme: dark){.lg-veil{fill:#')).toBe(true)
+    expect(veiled.length).toBeLessThan(131072)
+  }
 })
 
 test('glass messages off sends no style', () => {
@@ -128,4 +139,27 @@ test('the cards in the settings panel stay light enough for the panel to open', 
   expect(total()).toBeLessThan(131072)
   expect(total(['#010203', '#040506', '#070809', '#0a0b0c', '#0d0e0f', '#101112'])).toBeLessThan(131072)
   expect(cardFor('photo-wash', ['#010203', '#040506', '#070809', '#0a0b0c', '#0d0e0f', '#101112']).includes('#010203')).toBe(true)
+})
+
+test('the Blur setting softens the sharp still art, and never a scene that moves', () => {
+  const soft = ['dithered-images', 'halftone', 'pixel-mosaics', 'water-ripples', 'lens-distortion', 'thermal-gradients', 'fluted-glass', 'cloud-sky'] as const
+
+  expect(focusOf({ ...DEFAULTS, blur: 'soft' })).toBeLessThan(focusOf({ ...DEFAULTS, blur: 'deep' }))
+  for (const id of soft) {
+    const preset = PRESETS[id]!
+
+    // Cloud sky's moving clouds are the shader's own; its drawn ones show only held still.
+    const motion = id === 'cloud-sky' ? 'still' : 'lively'
+
+    expect(preset.svg(motion, undefined, 12).includes('id="focus"')).toBe(true)
+    expect(preset.svg(motion).includes('id="focus"')).toBe(false)
+  }
+  // Blurring a picture that moves redraws the blur every frame: those stay as drawn.
+  for (const id of PRESET_IDS) {
+    const lively = PRESETS[id]!.svg('lively', undefined, 12)
+
+    if (lively.includes('animation:')) {
+      expect(lively.includes('id="focus"')).toBe(false)
+    }
+  }
 })

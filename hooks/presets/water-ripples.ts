@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 // A pool floor seen from above with a net of sunlight, for the shader to sway. Drawn 1344 by 752, laid a little larger to fill the scene.
@@ -28,13 +28,13 @@ export const waterRipples: Preset = {
     'text-muted': '#97b8b6',
   },
   minOpacity: 0.55,
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       style:
         '.night{fill:#2b6b7c;opacity:0;mix-blend-mode:multiply}' +
         '@media (prefers-color-scheme: dark){.night{opacity:1}}',
       body:
-        `<g transform="translate(-94 0) scale(1.33)">${ART}</g><rect class="night" width="${W}" height="${H}"/>`,
+        `${focused(focus, `<g transform="translate(-94 0) scale(1.33)">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>`,
     }),
 }

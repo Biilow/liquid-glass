@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 /** A rib's width in the viewBox; the shader's ribs are 44 points wide too. */
@@ -33,7 +33,7 @@ export const flutedGlass: Preset = {
   },
   minOpacity: 0.55,
   // The shader shows this picture through ribbed glass. Held still, drawn ribs stand in for it.
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs:
@@ -44,7 +44,7 @@ export const flutedGlass: Preset = {
           : '',
       style: '.night{fill:#4a4590;opacity:0;mix-blend-mode:multiply}@media (prefers-color-scheme: dark){.night{opacity:1}}',
       body:
-        `<g transform="${PLACE}">${ART}</g><rect class="night" width="${W}" height="${H}"/>` +
+        `${focused(focus, `<g transform="${PLACE}">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>` +
         (motion === 'still' ? `<rect width="${W}" height="${H}" fill="url(#ribs)"/>` : ''),
     }),
 }

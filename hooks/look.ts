@@ -2,6 +2,7 @@ import type { ThemeSetArgs } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import type { Options } from './options'
+import { H, W } from './presets/svg'
 import type { Anchors, Preset } from './presets/types'
 
 const OPACITY = { clear: 0.35, light: 0.5, medium: 0.65, frosted: 0.8 } as const
@@ -90,11 +91,39 @@ export const tintAnchors = (anchors: Anchors, tint: string): Anchors => {
   return out
 }
 
-/** How strongly the panels frost over this preset: never clearer than the preset can stay readable at. */
-export const glassOf = (options: Options, preset: Preset): { blur: number; opacity: number } => ({
+// How far the backdrop itself goes out of focus, in scene units: lighter than the glass, so text panels stay the frostiest.
+const FOCUS = { soft: 5, regular: 10, deep: 18 } as const
+
+/** How soft the backdrop's still art is drawn for this Blur setting. */
+export const focusOf = (options: Options): number => FOCUS[options.blur]
+
+// The app frosts only the reading column and the sidebar, so the strength lives in a veil
+// over the whole backdrop instead, and the glass adds just this much on top.
+const GLASS_OVER_VEIL = 0.1
+
+/** How blurred the panels are, and the little they add over the veil. */
+export const glassOf = (options: Options, _preset: Preset): { blur: number; opacity: number } => ({
   blur: BLUR[options.blur],
-  opacity: Math.max(preset.minOpacity, OPACITY[options.strength]),
+  opacity: GLASS_OVER_VEIL,
 })
+
+/** How strongly the whole backdrop is veiled: never clearer than the preset can stay readable at. */
+export const veilOf = (options: Options, preset: Preset): number => Math.max(preset.minOpacity, OPACITY[options.strength])
+
+/** The veil itself: the tinted panel colour of each mode, over the whole scene. */
+export const veilOver = (options: Options, preset: Preset): string => {
+  const light = tintAnchors(preset.light, options.tint)
+  const dark = tintAnchors(preset.dark, options.tint)
+
+  return (
+    `<style>.lg-veil{fill:${light['surface-1'] ?? light['surface-0']}}` +
+    `@media (prefers-color-scheme: dark){.lg-veil{fill:${dark['surface-1'] ?? dark['surface-0']}}}</style>` +
+    `<rect class="lg-veil" width="${W}" height="${H}" opacity="${veilOf(options, preset)}"/>`
+  )
+}
+
+/** A scene with the veil laid last, over everything it draws. */
+export const withVeil = (scene: string, veil: string): string => scene.replace(/<\/svg>$/, `${veil}</svg>`)
 
 /** The whole look for these options over this preset, and what makeColors says of it. */
 export const buildLook = (options: Options, preset: Preset): { look: ThemeSetArgs; problems: string[] } => {

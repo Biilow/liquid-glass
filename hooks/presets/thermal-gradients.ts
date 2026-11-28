@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 // A hand reaching for a hot cup, seen as a heat map. Traced 800 by 533, laid to fill the scene.
@@ -30,10 +30,10 @@ export const thermalGradients: Preset = {
   },
   minOpacity: 0.6,
   // The shader lets this picture drift like rising heat. In light mode the cold ground turns pale.
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       style: '.k0{fill:#e4d6f7}.k1{fill:#c9aef0}@media (prefers-color-scheme: dark){.k0{fill:#1b0272}.k1{fill:#59029c}}',
-      body: `<rect class="k0" width="${W}" height="${H}" fill="#1b0270"/><g transform="${PLACE}">${ART}</g>`,
+      body: `<rect class="k0" width="${W}" height="${H}" fill="#1b0270"/>${focused(focus, `<g transform="${PLACE}">${ART}</g>`)}`,
     }),
 }

@@ -6,7 +6,7 @@ type On = Parameters<TestBody>[1]
 import { DEFAULTS } from './options'
 import { PRESETS, PRESET_IDS } from './presets/index'
 
-const GLASS = { blur: 24, opacity: 0.65 }
+const GLASS = { blur: 24, opacity: 0.1 }
 
 test('draws the chosen preset', async $ => {
   const ui = await $.ui.mount({

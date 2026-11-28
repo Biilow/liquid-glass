@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 // A lake under a dusk sky, for the shader to break into a few flat tones. Drawn 1344 by 752, laid a little larger to fill the scene.
@@ -28,7 +28,7 @@ export const ditheredImages: Preset = {
     'text-muted': '#a09cbd',
   },
   minOpacity: 0.6,
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs: motion === 'still' ? '<pattern id="check" width="6" height="6" patternUnits="userSpaceOnUse"><rect class="ink" width="3" height="3"/><rect class="ink" x="3" y="3" width="3" height="3"/></pattern>' : '',
@@ -36,7 +36,7 @@ export const ditheredImages: Preset = {
         '.night{fill:#4b3f8c;opacity:0;mix-blend-mode:multiply}.ink{fill:#2a2350;opacity:0.14}' +
         '@media (prefers-color-scheme: dark){.night{opacity:1}.ink{fill:#ffffff;opacity:0.08}}',
       body:
-        `<g transform="translate(-94 0) scale(1.33)">${ART}</g><rect class="night" width="${W}" height="${H}"/>` +
+        `${focused(focus, `<g transform="translate(-94 0) scale(1.33)">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>` +
         (motion === 'still' ? `<rect width="${W}" height="${H}" fill="url(#check)"/>` : ''),
     }),
 }

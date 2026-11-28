@@ -1,4 +1,4 @@
-import { H, W, scene } from './svg'
+import { H, W, focused, scene } from './svg'
 import type { Preset } from './types'
 
 // A poppy in warm light, for the shader to print in dots. Drawn 1344 by 752, laid a little larger to fill the scene.
@@ -28,7 +28,7 @@ export const halftone: Preset = {
     'text-muted': '#b0a194',
   },
   minOpacity: 0.6,
-  svg: motion =>
+  svg: (motion, _wash, focus) =>
     scene({
       motion,
       defs: motion === 'still' ? '<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle class="ink" cx="11" cy="11" r="7.5"/></pattern>' +
@@ -38,7 +38,7 @@ export const halftone: Preset = {
         '.night{fill:#7d4a40;opacity:0;mix-blend-mode:multiply}.ink{fill:#b8442f;opacity:0.35}' +
         '@media (prefers-color-scheme: dark){.night{opacity:1}.ink{fill:#ffb089;opacity:0.3}}',
       body:
-        `<g transform="translate(-94 0) scale(1.33)">${ART}</g><rect class="night" width="${W}" height="${H}"/>` +
+        `${focused(focus, `<g transform="translate(-94 0) scale(1.33)">${ART}</g>`)}<rect class="night" width="${W}" height="${H}"/>` +
         (motion === 'still' ? `<rect width="${W}" height="${H}" fill="url(#dots)" mask="url(#more)"/>` : ''),
     }),
 }

@@ -53,3 +53,21 @@ export const scatter = (seed: number): (() => number) => {
     return state / 4294967296
   }
 }
+
+/**
+ * Art seen out of focus by `focus` scene units, for scenes whose picture holds
+ * still: the blur is drawn once. The art is laid a little larger so its blurred
+ * rim falls outside the scene instead of fading at the edges.
+ */
+export const focused = (focus: number | undefined, art: string): string => {
+  if (focus === undefined || focus <= 0) {
+    return art
+  }
+  const grow = 1 + (6 * focus) / H
+
+  return (
+    `<defs><filter id="focus" filterUnits="userSpaceOnUse" x="-200" y="-200" width="${W + 400}" height="${H + 400}">` +
+    `<feGaussianBlur stdDeviation="${focus}"/></filter></defs>` +
+    `<g filter="url(#focus)"><g transform="translate(${W / 2} ${H / 2}) scale(${grow.toFixed(3)}) translate(${-W / 2} ${-H / 2})">${art}</g></g>`
+  )
+}
