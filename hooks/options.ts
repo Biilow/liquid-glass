@@ -7,6 +7,10 @@ export type Options = {
   strength: 'clear' | 'light' | 'medium' | 'frosted'
   blur: 'soft' | 'regular' | 'deep'
   motion: Motion
+  /** What the pointer does to a moving backdrop: nothing, a glow, or a liquid wake. */
+  pointer: 'off' | 'glow' | 'liquid'
+  /** How big the pointer's glow or wake is: 1 as drawn, from 0.5 to 3 in quarters. */
+  pointerSize: number
   glassMessages: boolean
 }
 
@@ -16,12 +20,29 @@ export const DEFAULTS: Options = {
   strength: 'medium',
   blur: 'regular',
   motion: 'calm',
+  pointer: 'glow',
+  pointerSize: 1,
   glassMessages: true,
 }
 
 export const STRENGTHS = ['clear', 'light', 'medium', 'frosted'] as const
 export const BLURS = ['soft', 'regular', 'deep'] as const
 export const MOTIONS = ['still', 'calm', 'lively'] as const
+export const POINTERS = ['off', 'glow', 'liquid'] as const
+
+/** The pointer sizes there are: 0.5 to 3, a quarter apart. */
+export const SIZE = { least: 0.5, most: 3, step: 0.25 } as const
+
+/** A pointer size, or undefined for anything that is not a number. Snapped to a quarter and kept in range. */
+export const parseSize = (value: unknown): number | undefined => {
+  const number = typeof value === 'string' ? Number(value.trim().replace(/[x×]$/, '')) : value
+
+  if (typeof number !== 'number' || !Number.isFinite(number) || (typeof value === 'string' && value.trim() === '')) {
+    return undefined
+  }
+
+  return Math.min(SIZE.most, Math.max(SIZE.least, Math.round(number / SIZE.step) * SIZE.step))
+}
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], otherwise: T): T =>
   allowed.includes(value as T) ? (value as T) : otherwise
@@ -42,6 +63,8 @@ export const parseOptions = (raw: Readonly<Record<string, unknown>>, known: read
   strength: pick(raw.strength, STRENGTHS, DEFAULTS.strength),
   blur: pick(raw.blur, BLURS, DEFAULTS.blur),
   motion: pick(raw.motion, MOTIONS, DEFAULTS.motion),
+  pointer: pick(raw.pointer, POINTERS, DEFAULTS.pointer),
+  pointerSize: parseSize(raw.pointerSize) ?? DEFAULTS.pointerSize,
   glassMessages: typeof raw.glassMessages === 'boolean' ? raw.glassMessages : DEFAULTS.glassMessages,
 })
 
@@ -74,6 +97,17 @@ export const applyCommand = (
       return choice('Blur', BLURS, blur => ({ ...options, blur }))
     case 'motion':
       return choice('Motion', MOTIONS, motion => ({ ...options, motion }))
+    case 'pointer':
+      return choice('Pointer', POINTERS, pointer => ({ ...options, pointer }))
+    case 'size': {
+      const pointerSize = parseSize(value)
+
+      if (pointerSize === undefined) {
+        return { options, text: `"${rest.join(' ')}" is not a pointer size. Use a number from ${SIZE.least} to ${SIZE.most}, like 1.5.` }
+      }
+
+      return { options: { ...options, pointerSize }, ...say('Pointer size', `${pointerSize}×`) }
+    }
     case 'messages':
       return choice('Glass messages', ['on', 'off'] as const, picked => ({ ...options, glassMessages: picked === 'on' }))
     case 'tint': {
@@ -88,7 +122,7 @@ export const applyCommand = (
     default:
       return {
         options,
-        text: `No setting called "${key}". Settings: backdrop, tint, strength, blur, motion, messages. Type /glass alone for the settings panel.`,
+        text: `No setting called "${key}". Settings: backdrop, tint, strength, blur, motion, pointer, size, messages. Type /glass alone for the settings panel.`,
       }
   }
 }

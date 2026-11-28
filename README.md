@@ -2,7 +2,9 @@
 
 A theme mod for Claude Code sessions in the Claude desktop app. Panels frost over a moving backdrop you pick, with a tint, strength and blur of your choosing.
 
-Type `/glass` to open the settings panel: backdrop, tint, strength, blur, motion and glass messages. Changes apply at once and are remembered. `/glass motion lively` and the like set one from the keyboard, and `/glass reset` restores the defaults.
+Type `/glass` to open the settings panel: backdrop, tint, strength, blur, motion, pointer, pointer size and glass messages. Changes apply at once and are remembered. `/glass motion lively` and the like set one from the keyboard, and `/glass reset` restores the defaults.
+
+**Pointer** sets what the mouse does to a moving backdrop: `glow` (the default) lights the shader scenes around it, `liquid` drags any backdrop along behind it like water, and `off` leaves the backdrop alone. **Size** (the − and + beside the bar, or `/glass size 1.5`) makes the glow or the wake smaller or bigger, from 0.5× to 3×. Nothing follows the pointer while Motion is still.
 
 Twenty-two backdrops and Photo wash, from felt and paper textures to shader scenes like water ripples, clouds and halftone. All art is vector, drawn in code; several scenes began as AI-generated drawings, redrawn as vector. No image files are bundled.
 

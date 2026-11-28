@@ -77,11 +77,11 @@ test('stored still draws the bare svg for a shader preset', async ($, on) => {
   await ui.unmount()
 })
 
-test('calm, the default, wraps in a shader with lively 0', async ($, on) => {
+test('calm, the default, wraps in a shader with lively 0 and the glow on', async ($, on) => {
   await start($, on, {})
   const ui = await mountRipples($)
 
-  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 0 })
+  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 0, glow: 1, liquid: 0, reach: 1 })
   expect(await ui.find({ type: 'Svg' })).toBeDefined()
   await ui.unmount()
 })
@@ -94,8 +94,96 @@ test('/glass motion lively sets lively 1 and is kept', async ($, on) => {
   expect(kept.options).toEqual({ ...DEFAULTS, motion: 'lively' })
   const ui = await mountRipples($)
 
-  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 1 })
+  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 1, glow: 1, liquid: 0, reach: 1 })
   await ui.unmount()
+})
+
+const grain = { plugin: 'liquid-glass', scene: 'grainy-gradients', glass: GLASS }
+const mountGrain = ($: Engine) =>
+  $.ui.mount({ plugin: 'liquid-glass', surface: 'desktop', component: 'Backdrop', props: grain })
+
+test('/glass pointer off keeps the moving scene and turns its pointer glow off', async ($, on) => {
+  const kept = await start($, on, {})
+  const ran = await $.command.run({ command: 'glass', args: 'pointer off' } as never)
+
+  expect(ran.text).toBe('Pointer set to off.')
+  expect(kept.options).toEqual({ ...DEFAULTS, pointer: 'off' })
+  const ui = await mountRipples($)
+
+  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 0, glow: 0, liquid: 0, reach: 1 })
+  await ui.unmount()
+})
+
+test('liquid swaps the glow for the liquid wake on a moving scene', async ($, on) => {
+  await start($, on, { options: { pointer: 'liquid', motion: 'lively' } })
+  const ui = await mountRipples($)
+
+  expect((await ui.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 1, glow: 0, liquid: 1, reach: 1 })
+  await ui.unmount()
+})
+
+test('liquid reaches a plain svg scene through the liquid shader', async ($, on) => {
+  await start($, on, { options: { pointer: 'liquid' } })
+  const ui = await mountGrain($)
+
+  expect((await ui.find({ type: 'Shader' }))?.props.module).toBe('hooks/presets/liquid.shader.ts')
+  expect((await ui.find({ type: 'Svg' }))?.props.alt).toBe('Grainy gradients backdrop')
+  await ui.unmount()
+})
+
+test('/glass size scales the pointer on shader scenes and plain ones alike', async ($, on) => {
+  const kept = await start($, on, { options: { pointer: 'liquid' } })
+  const ran = await $.command.run({ command: 'glass', args: 'size 2' } as never)
+
+  expect(ran.text).toBe('Pointer size set to 2×.')
+  expect(kept.options).toEqual({ ...DEFAULTS, pointer: 'liquid', pointerSize: 2 })
+  const ripples = await mountRipples($)
+
+  expect((await ripples.find({ type: 'Shader' }))?.props.values).toEqual({ lively: 0, glow: 0, liquid: 1, reach: 2 })
+  await ripples.unmount()
+  const grain = await mountGrain($)
+
+  expect((await grain.find({ type: 'Shader' }))?.props.values).toEqual({ reach: 2 })
+  await grain.unmount()
+})
+
+test('the size stepper moves a quarter a press and stops at its ends', async ($, on) => {
+  const kept = await start($, on, { options: { pointerSize: 2.75 } })
+  const ui = await $.ui.mount(PANEL)
+  const size = () => (kept.options as typeof DEFAULTS).pointerSize
+
+  expect(await ui.find({ text: 'Pointer size 2.75×' })).toBeDefined()
+  await ui.press({ key: 'size:more' })
+  await ui.press({ key: 'size:more' })
+  expect(size()).toBe(3)
+  for (let i = 0; i < 12; i++) {
+    await ui.press({ key: 'size:less' })
+  }
+  expect(size()).toBe(0.5)
+  await ui.unmount()
+})
+
+test('a plain svg scene stays a bare svg without liquid', async ($, on) => {
+  await start($, on, {})
+
+  for (const pointer of ['glow', 'off']) {
+    await $.command.run({ command: 'glass', args: `pointer ${pointer}` } as never)
+    const ui = await mountGrain($)
+
+    expect(await ui.find({ type: 'Shader' })).toBeUndefined()
+    await ui.unmount()
+  }
+})
+
+test('still holds everything still, liquid included', async ($, on) => {
+  await start($, on, { options: { pointer: 'liquid', motion: 'still' } })
+
+  for (const mount of [mountRipples, mountGrain]) {
+    const ui = await mount($)
+
+    expect(await ui.find({ type: 'Shader' })).toBeUndefined()
+    await ui.unmount()
+  }
 })
 
 const PANEL = {
@@ -135,15 +223,15 @@ test('the panel previews every backdrop and a press on one is applied and kept',
   await ui.unmount()
 })
 
-test('the panel sets glass, motion and tint with one press each', async ($, on) => {
+test('the panel sets glass, motion, pointer and tint with one press each', async ($, on) => {
   const kept = await start($, on, {})
   const ui = await $.ui.mount(PANEL)
   const now = () => kept.options as typeof DEFAULTS
 
-  for (const key of ['strength:frosted', 'blur:deep', 'motion:lively', 'messages:off', 'tint:#7aa2ff']) {
+  for (const key of ['strength:frosted', 'blur:deep', 'motion:lively', 'pointer:liquid', 'messages:off', 'tint:#7aa2ff']) {
     await ui.press({ key })
   }
-  expect(now()).toEqual({ ...DEFAULTS, strength: 'frosted', blur: 'deep', motion: 'lively', glassMessages: false, tint: '#7aa2ff' })
+  expect(now()).toEqual({ ...DEFAULTS, strength: 'frosted', blur: 'deep', motion: 'lively', pointer: 'liquid', glassMessages: false, tint: '#7aa2ff' })
   await ui.press({ key: 'tint:none' })
   expect(now().tint).toBe('')
   await $.ui.input({ plugin: 'liquid-glass', key: 'tint', text: '#A1B2C3' })
@@ -161,6 +249,8 @@ test('the terminal, which draws no pictures, still gets every control', async ($
 
   expect(await ui.find({ type: 'Button', key: 'backdrop:halftone' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'motion:still' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'pointer:off' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', key: 'size:more' })).toBeDefined()
   await ui.unmount()
 })
 

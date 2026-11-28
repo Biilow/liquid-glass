@@ -54,13 +54,19 @@ export const register: Register = on => {
       return next(e)
     }
     const { Shader, Svg } = $.ui.resolve(e)
-    const { motion } = current()
+    const { motion, pointer, pointerSize } = current()
     const picture = <Svg source={withVeil(preset.svg(motion, currentWash(), focusOf(current())), veilOver(current(), preset))} alt={`${preset.name} backdrop`} isInteractive />
 
-    if (preset.kind === 'svg' || motion === 'still') {
+    // Still holds everything still, the pointer's effects too.
+    if (motion === 'still') {
       return picture
     }
-    const values = { lively: motion === 'lively' ? 1 : 0 }
+
+    // A plain svg scene moves by itself; only the liquid wake needs a shader over it.
+    if (preset.kind === 'svg') {
+      return pointer === 'liquid' ? <Shader module="./presets/liquid.shader.ts" values={{ reach: pointerSize }}>{picture}</Shader> : picture
+    }
+    const values = { lively: motion === 'lively' ? 1 : 0, glow: pointer === 'glow' ? 1 : 0, liquid: pointer === 'liquid' ? 1 : 0, reach: pointerSize }
 
     // One element a shader: the engine reads each `module` path off the source.
     switch (preset.id) {

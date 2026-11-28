@@ -1,6 +1,6 @@
 import type { Hook } from 'claude-code'
 
-import { BLURS, DEFAULTS, MOTIONS, STRENGTHS, parseTint } from './options'
+import { BLURS, DEFAULTS, MOTIONS, POINTERS, SIZE, STRENGTHS, parseTint } from './options'
 import type { Options } from './options'
 import { cardFor } from './presets/cards'
 import { PRESETS, PRESET_IDS } from './presets/index'
@@ -31,7 +31,7 @@ const dot = (colour: string): string =>
 /** The settings panel: a picture of the app as set, then every setting one press away. */
 export function drawPanel($: Render[0], e: Render[1]) {
   const table = $.ui.resolve(e)
-  const { Box, Button, Input, Text } = table
+  const { Box, Button, Input, Progress, Text } = table
   // The terminal draws no pictures; it gets the same controls without them.
   const Svg = 'Svg' in table ? table.Svg : undefined
   const options = current()
@@ -159,6 +159,29 @@ export function drawPanel($: Render[0], e: Render[1]) {
       <Box flexDirection="column" gap="xs">
         {heading('Motion')}
         {row('motion', MOTIONS, options.motion, motion => ({ motion }))}
+      </Box>
+      <Box flexDirection="column" gap="xs">
+        {heading('Pointer')}
+        {row('pointer', POINTERS, options.pointer, pointer => ({ pointer }))}
+        <Box flexDirection="row" gap="sm" alignItems="center">
+          <Button key="size:less" variant="secondary" onPress={() => set({ pointerSize: Math.max(SIZE.least, current().pointerSize - SIZE.step) })}>
+            −
+          </Button>
+          <Box width={180}>
+            <Progress
+              label="Pointer size"
+              value={options.pointerSize - SIZE.least}
+              max={SIZE.most - SIZE.least}
+              valueText={`${options.pointerSize}×`}
+            />
+          </Box>
+          <Button key="size:more" variant="secondary" onPress={() => set({ pointerSize: Math.min(SIZE.most, current().pointerSize + SIZE.step) })}>
+            +
+          </Button>
+        </Box>
+        <Text size="caption" dimColor>
+          Glow lights the moving scenes near the pointer. Liquid drags any backdrop along behind it like water. Both rest while Motion is still.
+        </Text>
       </Box>
       <Box flexDirection="column" gap="xs">
         {heading('Glass messages')}
