@@ -2,6 +2,7 @@ import type { Hook } from 'claude-code'
 
 import { BLURS, DEFAULTS, MOTIONS, STRENGTHS, parseTint } from './options'
 import type { Options } from './options'
+import { cardFor } from './presets/cards'
 import { PRESETS, PRESET_IDS } from './presets/index'
 import type { PresetId } from './presets/types'
 import { glassPreview } from './preview'
@@ -68,6 +69,7 @@ export function drawPanel($: Render[0], e: Render[1]) {
           {PRESET_IDS.map(id => {
             const one = PRESETS[id]!
             const isInUse = id === options.backdrop
+            const picture = cardFor(id, wash)
 
             return (
               <Box
@@ -81,7 +83,7 @@ export function drawPanel($: Render[0], e: Render[1]) {
                 overflow="hidden"
               >
                 {Svg !== undefined && (
-                  <Svg source={one.svg('still', wash)} alt={`${one.name} preview`} width={THUMB.width} height={THUMB.height} />
+                  <Svg source={picture} alt={`${one.name} preview`} width={THUMB.width} height={THUMB.height} />
                 )}
                 <Button key={`backdrop:${id}`} plain variant={isInUse ? 'primary' : 'secondary'} dimColor={!isInUse} onPress={() => set({ backdrop: id })}>
                   {isInUse ? `● ${one.name}` : one.name}

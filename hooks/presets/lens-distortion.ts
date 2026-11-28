@@ -30,8 +30,7 @@ export const lensDistortion: Preset = {
     'text-muted': '#a99cb5',
   },
   minOpacity: 0.6,
-  // A ruled sheet over a wash. The shader looks at it through a slow fisheye;
-  // held still, the sheet lies flat.
+  // A ruled sheet over the picture. The shader looks at it through a slow fisheye.
   svg: motion =>
     scene({
       motion,

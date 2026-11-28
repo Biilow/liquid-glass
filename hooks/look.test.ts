@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { buildLook, luminanceOf, tintAnchors } from './look'
 import { DEFAULTS } from './options'
+import { cardFor } from './presets/cards'
 import { PRESETS, PRESET_IDS } from './presets/index'
 import { glassPreview } from './preview'
 
@@ -118,4 +119,13 @@ test('all 22 presets and Photo wash are drawn, the last batch among them', () =>
   for (const id of ['lens-distortion', 'stippled-gradients', 'iridescent-shapes']) {
     expect(PRESETS[id as 'lens-distortion']?.kind).toBe('shader')
   }
+})
+
+test('the cards in the settings panel stay light enough for the panel to open', () => {
+  // 0.8.0 drew every full scene on its card: about 300,000 characters, and the panel no longer opened.
+  const total = (wash?: readonly string[]) => PRESET_IDS.reduce((sum, id) => sum + cardFor(id, wash).length, 0)
+
+  expect(total()).toBeLessThan(131072)
+  expect(total(['#010203', '#040506', '#070809', '#0a0b0c', '#0d0e0f', '#101112'])).toBeLessThan(131072)
+  expect(cardFor('photo-wash', ['#010203', '#040506', '#070809', '#0a0b0c', '#0d0e0f', '#101112']).includes('#010203')).toBe(true)
 })
