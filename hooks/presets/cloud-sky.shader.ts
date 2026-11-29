@@ -61,11 +61,11 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const sky = picture(raw => {
-  const p = soaked(raw, v.liquid)
+// How cloudy each spot is, less around the pointer: four sizes of noise laid over each other, drifting with
+// a light wind. Clouds are soft, so this is worked out at a quarter of the sharpness
+// and read back smooth, a sixteenth of the work of doing it for every pixel.
+const clouds: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
   const wide = vec2(size.x / max(size.y, 1), 1)
-
-  // Four sizes of noise laid over each other, drifting with a light wind.
   let at = vec2(p.uv * wide * 2.6 + vec2(time * 0.012, time * 0.003))
   let cover = 0
   let weight = 0.5
@@ -84,7 +84,13 @@ const sky = picture(raw => {
 
     gap = gap + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.25
   }
-  const cloud = smoothstep(0.47, 0.76, cover - gap)
+
+  return vec4(cover - gap, 0, 0, 1)
+})
+
+const sky = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  const cloud = smoothstep(0.47, 0.76, clouds.sample(p.uv).x)
 
   // White by day; by night the sky's own blue, lifted.
   const air = scene.sample(p.uv)
@@ -94,4 +100,4 @@ const sky = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(mix(air.rgb, lit, cloud * 0.9), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, sky] })
+export default shader({ fps: 30, passes: [wake, clouds, sky] })

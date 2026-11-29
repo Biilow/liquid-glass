@@ -52,9 +52,10 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const stipple = picture(raw => {
-  const p = soaked(raw, v.liquid)
-  // More dots under the pointer.
+// How thick the dots are at each spot: two slow waves across the sheet, and
+// more under the pointer. It changes slowly from spot to spot, so it is worked
+// out at a quarter of the sharpness and read back smooth.
+const thickness: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
   const wide = vec2(size.x / max(size.y, 1), 1)
   let swell = 0
 
@@ -64,6 +65,13 @@ const stipple = picture(raw => {
     swell = swell + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.35
   }
 
+  return vec4(0.5 + 0.3 * sin(p.uv.x * 2.9 + time * 0.11) + 0.2 * sin(p.uv.y * 2.1 - time * 0.09 + p.uv.x * 1.5) + swell, 0, 0, 1)
+})
+
+const stipple = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  const thick = thickness.sample(p.uv).x
+
   // Two grids of dots, one set half a step off the other, so no rows show.
   let ink = 0
 
@@ -72,10 +80,6 @@ const stipple = picture(raw => {
     const cell = vec2(floor(grid) + shift * 40)
     const spot = vec2(0.2 + 0.6 * roll(cell, 127.1, 311.7), 0.2 + 0.6 * roll(cell, 269.5, 183.3))
     const far = length(vec2(fract(grid) - spot)) * CELL
-    const at = vec2((p.point.x) / max(size.x, 1), (p.point.y) / max(size.y, 1))
-
-    // How thick the dots are here: two slow waves across the sheet.
-    const thick = 0.5 + 0.3 * sin(at.x * 2.9 + time * 0.11) + 0.2 * sin(at.y * 2.1 - time * 0.09 + at.x * 1.5) + swell
     const rank = roll(cell, 419.2, 371.9)
     const shown = smoothstep(rank - 0.07, rank + 0.07, thick)
 
@@ -89,4 +93,4 @@ const stipple = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(mix(paper.rgb, dot, ink * 0.9), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, stipple] })
+export default shader({ fps: 30, passes: [wake, thickness, stipple] })

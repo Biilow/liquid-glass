@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
-import { applyCommand } from './options'
-import { drawPanel } from './panel'
+import { applyCommand, parseSize } from './options'
+import { SIZE_SLIDER, drawPanel } from './panel'
 import { PRESETS, PRESET_IDS } from './presets/index'
 import type { PresetId } from './presets/types'
 import { change, current, currentWash, load, washFrom } from './state'
@@ -43,6 +43,21 @@ export const register: Register = on => {
   on('command.run', { command: PHOTO }, async ($, e) => ({ text: await washFrom($, e.args) }))
 
   on('ui.render', { component: 'Pane', requestId: PANEL }, ($, e) => drawPanel($, e))
+
+  // The pointer size slider posts the size picked; code sent it, so it is checked like typing.
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== SIZE_SLIDER) {
+      return next(e)
+    }
+    const picked = typeof e.data === 'object' && e.data !== null ? (e.data as { value?: unknown }).value : undefined
+    const pointerSize = typeof picked === 'number' ? parseSize(picked) : undefined
+
+    if (pointerSize !== undefined) {
+      await change($, { ...current(), pointerSize })
+    }
+
+    return next(e)
+  })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
     if ((e.surface !== 'desktop' && e.surface !== 'mobile') || e.props.plugin !== NAME) {

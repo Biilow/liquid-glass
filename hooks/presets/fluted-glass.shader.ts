@@ -50,6 +50,11 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
+
 const glass = picture(raw => {
   const p = soaked(raw, v.liquid)
   const across = p.point.x / RIB
@@ -57,10 +62,10 @@ const glass = picture(raw => {
   const inside = fract(across) - 0.5
   const slide = (0.03 + 0.04 * v.lively) * sin(time * 0.12 + rib * 0.3)
   const bent = ((rib + 0.5 - inside * 2.4) * RIB) / max(size.x, 1) + slide
-  const behind = scene.sample(vec2(clamp(bent, 0, 1), p.uv.y))
+  const behind = small.sample(vec2(clamp(bent, 0, 1), p.uv.y))
   const shade = 1.04 - 0.16 * abs(inside)
 
   return glisten(raw.uv, v.liquid, vec4(behind.rgb * shade, 1))
 })
 
-export default shader({ fps: 30, passes: [wake, glass] })
+export default shader({ fps: 30, passes: [wake, small, glass] })

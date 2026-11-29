@@ -48,6 +48,27 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
+
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
+  const here = vec2(p.uv * size)
+  let glow = 0
+
+  for (const near of pointers) {
+    const far = length(vec2(here - near.at)) / (130 * v.reach)
+
+    glow = glow + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.16
+  }
+
+  return vec4(glow, 0, 0, 1)
+})
+
 const wall = picture(raw => {
   const p = soaked(raw, v.liquid)
   const tile = vec2(floor(p.point / TILE))
@@ -56,20 +77,14 @@ const wall = picture(raw => {
 
   // Each tile takes one color from the picture, which flows slowly under the wall.
   const flow = vec2(sin(at.y * 4 + time * 0.15), cos(at.x * 3.5 - time * 0.12))
-  const glaze = scene.sample(vec2(at + flow * 0.03))
+  const glaze = small.sample(vec2(at + flow * 0.03))
 
   // No two tiles are fired alike, and each catches the light at its own pace.
   const fired = fract(sin(tile.x * 127.1 + tile.y * 311.7) * 43758.5453)
   const shine = 0.9 + 0.12 * fired + 0.04 * sin(time * 0.4 + fired * 6.283)
 
-  // Tiles near the pointer light up.
-  let glow = 0
-
-  for (const near of pointers) {
-    const far = length(vec2(middle - near.at)) / (130 * v.reach)
-
-    glow = glow + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.16
-  }
+  // Tiles near the pointer light up, each read at its middle so it lights as one.
+  const glow = touched.sample(at).x
 
   // A thin dark joint between tiles.
   const inside = vec2(fract(p.point / TILE))
@@ -78,4 +93,4 @@ const wall = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(glaze.rgb * shine * (0.86 + 0.14 * joint) + glow, 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, wall] })
+export default shader({ fps: 30, passes: [wake, small, touched, wall] })

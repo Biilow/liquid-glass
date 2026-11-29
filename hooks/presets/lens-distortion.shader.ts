@@ -45,15 +45,16 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const lens = picture(raw => {
-  const p = soaked(raw, v.liquid)
-  const wide = vec2(size.x / max(size.y, 1), 1)
-  // The lens wanders slowly around the middle.
-  const centre = vec2(0.5 + 0.12 * sin(time * 0.07), 0.5 + 0.1 * cos(time * 0.09))
-  const out = vec2(p.uv - centre)
-  const far = length(vec2(out * wide))
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
 
-  // A small second lens under the pointer.
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
+  const wide = vec2(size.x / max(size.y, 1), 1)
   let nudge = vec2(0)
 
   for (const near of pointers) {
@@ -63,10 +64,24 @@ const lens = picture(raw => {
     nudge = vec2(nudge - off * exp(-reach * reach) * v.glow * clamp(1 - near.gone, 0, 1) * 0.35)
   }
 
+  return vec4(nudge, 0, 1)
+})
+
+const lens = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  const wide = vec2(size.x / max(size.y, 1), 1)
+  // The lens wanders slowly around the middle.
+  const centre = vec2(0.5 + 0.12 * sin(time * 0.07), 0.5 + 0.1 * cos(time * 0.09))
+  const out = vec2(p.uv - centre)
+  const far = length(vec2(out * wide))
+
+  // A small second lens under the pointer.
+  const nudge = vec2(touched.sample(p.uv).xy)
+
   // A fisheye: the middle is seen larger, the rim is squeezed. Red bends a
   // hair less than blue, as in real glass.
   const bend = 0.58 + 0.5 * far * far
-  const look = (by: number) => scene.sample(vec2(clamp(vec2(centre + out * bend * by + nudge), 0, 1)))
+  const look = (by: number) => small.sample(vec2(clamp(vec2(centre + out * bend * by + nudge), 0, 1)))
   const shade = 1 - 0.22 * smoothstep(0.55, 1.15, far)
   const warm = look(0.988)
   const cool = look(1.01)
@@ -74,4 +89,4 @@ const lens = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(vec2(warm.r, (warm.g + cool.g) * 0.5) * shade, 0, 1), clamp(cool.b * shade, 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, lens] })
+export default shader({ fps: 30, passes: [wake, small, touched, lens] })

@@ -48,12 +48,11 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const map = picture(raw => {
-  const p = soaked(raw, v.liquid)
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
   const wide = vec2(size.x / max(size.y, 1), 1)
-  const q = vec2(p.uv * wide)
-
-  // The pointer raises a hill under itself.
   let hill = 0
 
   for (const near of pointers) {
@@ -61,6 +60,17 @@ const map = picture(raw => {
 
     hill = hill + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.3
   }
+
+  return vec4(hill, 0, 0, 1)
+})
+
+const map = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  const wide = vec2(size.x / max(size.y, 1), 1)
+  const q = vec2(p.uv * wide)
+
+  // The pointer raises a hill under itself.
+  const hill = touched.sample(p.uv).x
 
   // The land: a few long swells, moving so slowly that a line takes minutes to cross a spot.
   const t = time * 0.03
@@ -81,4 +91,4 @@ const map = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(mix(paper.rgb, ink, line * 0.7), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, map] })
+export default shader({ fps: 30, passes: [wake, touched, map] })

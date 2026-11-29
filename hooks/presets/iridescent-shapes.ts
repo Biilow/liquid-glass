@@ -8,6 +8,48 @@ const RIBBONS = [
   'M-100 760 C320 600 640 900 960 740 S1420 600 1700 780',
 ] as const
 
+// The ribbons are seen out of focus: a stroke 120 wide blurred by 26. The app's
+// first frames of a chat skip SVG filters, so the blur is drawn instead, as the
+// same path stroked wider and wider, each faint, until across the ribbon the
+// colour fades just as the blur would fade it. Every STEP out is one stroke.
+const STEP = 4
+const HALF = 60
+const SPREAD = 26
+
+// The error function (Abramowitz and Stegun 7.1.26), good to a few parts in a million.
+const erf = (x: number): number => {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x))
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)
+
+  return x < 0 ? -y : y
+}
+
+// How much colour the blurred ribbon has `far` from its middle.
+const cover = (far: number): number => 0.5 * (erf((HALF - far) / (SPREAD * Math.SQRT2)) + erf((HALF + far) / (SPREAD * Math.SQRT2)))
+
+// Each stroke's width and strength, outermost first. Where k strokes overlap the
+// colour is 1 - (1 - a1)...(1 - ak), so each stroke takes what the band it adds lacks.
+const LAYERS = (() => {
+  const bands: number[] = []
+
+  for (let edge = STEP; cover(edge - STEP / 2) > 0.004; edge += STEP) {
+    bands.push(edge)
+  }
+
+  return bands.reverse().map((edge, i, all) => {
+    const wider = all[i - 1]
+    const inner = cover(edge - STEP / 2)
+    const outer = wider === undefined ? 0 : cover(wider - STEP / 2)
+
+    return { width: edge * 2, strength: 1 - (1 - inner) / (1 - outer) }
+  })
+})()
+
+const FILM = LAYERS.map(
+  ({ width, strength }) =>
+    `<g stroke-width="${width}" stroke-opacity="${strength.toFixed(4)}">${RIBBONS.map(d => `<path d="${d}"/>`).join('')}</g>`,
+).join('')
+
 export const iridescentShapes: Preset = {
   id: 'iridescent-shapes',
   name: 'Iridescent shapes',
@@ -39,16 +81,13 @@ export const iridescentShapes: Preset = {
         '<stop class="b" offset="1" stop-color="#e6e9f6"/></linearGradient>' +
         (motion === 'still'
           ? '<linearGradient id="film" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9ecb"/><stop offset="0.25" stop-color="#ffd58a"/>' +
-            '<stop offset="0.5" stop-color="#8ef0c9"/><stop offset="0.75" stop-color="#8ab8ff"/><stop offset="1" stop-color="#d59bff"/></linearGradient>' +
-            '<filter id="soft" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>'
+            '<stop offset="0.5" stop-color="#8ef0c9"/><stop offset="0.75" stop-color="#8ab8ff"/><stop offset="1" stop-color="#d59bff"/></linearGradient>'
           : ''),
       style: '.film{opacity:0.75}@media (prefers-color-scheme: dark){.a{stop-color:#0c0b14}.b{stop-color:#16142a}.film{opacity:0.6}}',
       body:
         `<rect width="${W}" height="${H}" fill="url(#pearl)"/>` +
         (motion === 'still'
-          ? '<g class="film" filter="url(#soft)" fill="none" stroke="url(#film)" stroke-width="120" stroke-linecap="round">' +
-            RIBBONS.map(d => `<path d="${d}"/>`).join('') +
-            '</g>'
+          ? `<g class="film" fill="none" stroke="url(#film)" stroke-linecap="round">${FILM}</g>`
           : ''),
     }),
 }

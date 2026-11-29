@@ -4,6 +4,7 @@ import type { Engine, TestBody } from 'claude-code/testing'
 type On = Parameters<TestBody>[1]
 
 import { DEFAULTS } from './options'
+import { SIZE_SLIDER } from './panel'
 import { PRESETS, PRESET_IDS } from './presets/index'
 
 const GLASS = { blur: 24, opacity: 0.1 }
@@ -147,19 +148,59 @@ test('/glass size scales the pointer on shader scenes and plain ones alike', asy
   await grain.unmount()
 })
 
-test('the size stepper moves a quarter a press and stops at its ends', async ($, on) => {
-  const kept = await start($, on, { options: { pointerSize: 2.75 } })
+test('the panel draws its preview over soft art, which the engine accepts', async ($, on) => {
+  await start($, on, { options: { backdrop: 'thermal-gradients' } })
   const ui = await $.ui.mount(PANEL)
-  const size = () => (kept.options as typeof DEFAULTS).pointerSize
 
-  expect(await ui.find({ text: 'Pointer size 2.75×' })).toBeDefined()
-  await ui.press({ key: 'size:more' })
-  await ui.press({ key: 'size:more' })
+  const alts = (await ui.findAll({ type: 'Svg' })).map(found => (found.props as { alt: string }).alt)
+
+  expect(alts.includes('Your glass over Thermal gradients')).toBe(true)
+  await ui.unmount()
+})
+
+test('the size slider follows a drag and keeps the size where the button comes up', async ($, on) => {
+  const kept = await start($, on, {})
+  const ui = await $.ui.mount(PANEL)
+  // Nothing is stored until the first change, so the default stands till then.
+  const size = () => (kept.options as typeof DEFAULTS | undefined)?.pointerSize ?? DEFAULTS.pointerSize
+  const slider = { in: SIZE_SLIDER }
+
+  expect(await ui.find({ type: 'Client', key: SIZE_SLIDER })).toBeDefined()
+  // Laid out 28 cells wide, as the panel asks: 0.5× at the left edge, 3× at the right.
+  await ui.resize({ columns: 28, rows: 1, ...slider })
+  await ui.pointer({ type: 'down', x: 0, y: 0, button: 'left', ...slider })
+  await ui.pointer({ type: 'move', x: 20, y: 0, button: 'left', ...slider })
+  // Nothing is kept while the button is held.
+  expect(size()).toBe(1)
+  // Past the right end the slider stops at its most.
+  await ui.pointer({ type: 'move', x: 60, y: 0, button: 'left', ...slider })
+  await ui.pointer({ type: 'up', x: 60, y: 0, button: 'left', ...slider })
   expect(size()).toBe(3)
-  for (let i = 0; i < 12; i++) {
-    await ui.press({ key: 'size:less' })
+  expect(await ui.find({ type: 'Text', text: '3×' })).toBeDefined()
+  // A press in the middle and straight up lands near the middle, snapped to a quarter.
+  await ui.pointer({ type: 'down', x: 11, y: 0, button: 'left', ...slider })
+  await ui.pointer({ type: 'up', x: 11, y: 0, button: 'left', ...slider })
+  expect(size()).toBe(1.5)
+  await ui.key({ key: 'right', ...slider })
+  expect(size()).toBe(1.75)
+  await ui.key({ key: 'left', ...slider })
+  await ui.key({ key: 'left', ...slider })
+  expect(size()).toBe(1.25)
+  await ui.unmount()
+})
+
+test('what the slider posts is checked before it is kept', async ($, on) => {
+  const kept = await start($, on, {})
+  const ui = await $.ui.mount(PANEL)
+  // Nothing is stored until the first change, so the default stands till then.
+  const size = () => (kept.options as typeof DEFAULTS | undefined)?.pointerSize ?? DEFAULTS.pointerSize
+
+  for (const bad of [{ value: 'huge' }, { value: null }, 'big', [], { value: Number.NaN }]) {
+    await ui.post(bad as never, { in: SIZE_SLIDER })
   }
-  expect(size()).toBe(0.5)
+  expect(size()).toBe(1)
+  await ui.post({ value: 99 }, { in: SIZE_SLIDER })
+  expect(size()).toBe(3)
   await ui.unmount()
 })
 
@@ -250,7 +291,7 @@ test('the terminal, which draws no pictures, still gets every control', async ($
   expect(await ui.find({ type: 'Button', key: 'backdrop:halftone' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'motion:still' })).toBeDefined()
   expect(await ui.find({ type: 'Button', key: 'pointer:off' })).toBeDefined()
-  expect(await ui.find({ type: 'Button', key: 'size:more' })).toBeDefined()
+  expect(await ui.find({ type: 'Client', key: SIZE_SLIDER })).toBeDefined()
   await ui.unmount()
 })
 

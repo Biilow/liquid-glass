@@ -49,6 +49,27 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
+
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
+  const here = vec2(p.uv * size)
+  let swell = 0
+
+  for (const near of pointers) {
+    const far = length(vec2(here - near.at)) / (150 * v.reach)
+
+    swell = swell + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.35
+  }
+
+  return vec4(swell, 0, 0, 1)
+})
+
 const print = picture(raw => {
   const p = soaked(raw, v.liquid)
   // The dot this pixel belongs to, on a screen turned 45 degrees.
@@ -57,24 +78,19 @@ const print = picture(raw => {
   const centre = vec2((middle.x - middle.y) * TURN, (middle.x + middle.y) * TURN)
   const at = vec2(centre.x / max(size.x, 1), centre.y / max(size.y, 1))
 
-  // How much ink the dot takes: two slow waves, and more under the pointer.
-  let swell = 0
-
-  for (const near of pointers) {
-    const far = length(vec2(centre - near.at)) / (150 * v.reach)
-
-    swell = swell + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.35
-  }
+  // How much ink the dot takes: two slow waves, and more under the pointer,
+  // read at the dot's middle so a dot swells as one.
+  const swell = touched.sample(at).x
   const tone = 0.5 + 0.28 * sin(at.x * 3.1 + time * 0.13) + 0.22 * sin(at.y * 2.3 - time * 0.1 + at.x * 1.7)
   const radius = clamp(tone + swell, 0.08, 1) * 0.6 * CELL
   const dot = smoothstep(radius + p.px, radius - p.px, length(vec2(turned - middle)))
 
   // The ink is the paper's own color, darker on a light paper and lighter on a dark one.
-  const paper = scene.sample(p.uv)
+  const paper = small.sample(p.uv)
   const bright = paper.r * 0.3 + paper.g * 0.59 + paper.b * 0.11
   const ink = bright > 0.45 ? vec3(paper.rgb * 0.66) : vec3(paper.rgb * 1.6 + 0.07)
 
   return glisten(raw.uv, v.liquid, vec4(clamp(mix(paper.rgb, ink, dot * 0.9), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, print] })
+export default shader({ fps: 30, passes: [wake, small, touched, print] })

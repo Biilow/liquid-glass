@@ -51,27 +51,41 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
+
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
+  const wide = vec2(size.x / max(size.y, 1), 1)
+  let lamp = 0
+
+  for (const near of pointers) {
+    const far = length(vec2((p.uv - near.where.xy) * wide)) / (0.14 * v.reach)
+
+    lamp = lamp + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.2
+  }
+
+  return vec4(lamp, 0, 0, 1)
+})
+
 const dither = picture(raw => {
   const p = soaked(raw, v.liquid)
   const cell = vec2(floor(p.point / CELL))
   const at = vec2(((cell.x + 0.5) * CELL) / max(size.x, 1), ((cell.y + 0.5) * CELL) / max(size.y, 1))
 
-  // A lantern under the pointer.
-  const wide = vec2(size.x / max(size.y, 1), 1)
-  let lamp = 0
-
-  for (const near of pointers) {
-    const far = length(vec2((at - near.where.xy) * wide)) / (0.14 * v.reach)
-
-    lamp = lamp + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1) * 0.2
-  }
+  // A lantern under the pointer, read at the cell's middle so a cell lights as one.
+  const lamp = touched.sample(at).x
 
   // The moon rises and sinks a hair, so the tones along its edge trade places slowly.
-  const seen = scene.sample(vec2(at.x, at.y + sin(time * 0.11) * 0.012))
+  const seen = small.sample(vec2(at.x, at.y + sin(time * 0.11) * 0.012))
   const first = (ORDER.at(mod(cell.x, 4) + mod(cell.y, 4) * 4) + 0.5) / 16
   const flat = floor(vec3(seen.rgb + lamp) * TONES + first) / TONES
 
   return glisten(raw.uv, v.liquid, vec4(clamp(flat, 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, dither] })
+export default shader({ fps: 30, passes: [wake, small, touched, dither] })

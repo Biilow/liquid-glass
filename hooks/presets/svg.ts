@@ -54,20 +54,34 @@ export const scatter = (seed: number): (() => number) => {
   }
 }
 
+// Where the copies of out-of-focus art lie, in units of `focus`: the middle, a near
+// ring of six and a far ring of six between them, so the edge fades in thirteen steps.
+const TAPS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  ...[0, 1, 2, 3, 4, 5].map(k => [0.9 * Math.cos((k * Math.PI) / 3), 0.9 * Math.sin((k * Math.PI) / 3)] as const),
+  ...[0, 1, 2, 3, 4, 5].map(k => [1.9 * Math.cos(((k + 0.5) * Math.PI) / 3), 1.9 * Math.sin(((k + 0.5) * Math.PI) / 3)] as const),
+]
+
 /**
- * Art seen out of focus by `focus` scene units, for scenes whose picture holds
- * still: the blur is drawn once. The art is laid a little larger so its blurred
- * rim falls outside the scene instead of fading at the edges.
+ * Art seen out of focus by about `focus` scene units, for scenes whose picture
+ * holds still. Drawn as thirteen offset copies, the nth at 1/n opacity, so each
+ * counts the same: no filter element, since the app's first frames of a chat
+ * are drawn without SVG filters and showed the art sharp. The art is laid a
+ * little larger so the copies' rim falls outside the scene.
  */
 export const focused = (focus: number | undefined, art: string): string => {
   if (focus === undefined || focus <= 0) {
     return art
   }
   const grow = 1 + (6 * focus) / H
+  const copies = TAPS.map(([x, y], n) => {
+    const shift = `translate(${(x * focus).toFixed(1)} ${(y * focus).toFixed(1)})`
+
+    return `<use href="#focus-art" transform="${shift}"${n === 0 ? '' : ` opacity="${(1 / (n + 1)).toFixed(4)}"`}/>`
+  })
 
   return (
-    `<defs><filter id="focus" filterUnits="userSpaceOnUse" x="-200" y="-200" width="${W + 400}" height="${H + 400}">` +
-    `<feGaussianBlur stdDeviation="${focus}"/></filter></defs>` +
-    `<g filter="url(#focus)"><g transform="translate(${W / 2} ${H / 2}) scale(${grow.toFixed(3)}) translate(${-W / 2} ${-H / 2})">${art}</g></g>`
+    `<defs><g id="focus-art"><g transform="translate(${W / 2} ${H / 2}) scale(${grow.toFixed(3)}) translate(${-W / 2} ${-H / 2})">${art}</g></g></defs>` +
+    copies.join('')
   )
 }

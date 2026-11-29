@@ -45,8 +45,9 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const film = picture(raw => {
-  const p = soaked(raw, v.liquid)
+// The film's colour and how much of it there is at each spot. Its ribbons are
+// soft, so this is worked out at a quarter of the sharpness and read back smooth.
+const ribbons: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => {
   // The pointer stirs the film: its colors run on a little under it.
   const wide = vec2(size.x / max(size.y, 1), 1)
   let stir = 0
@@ -71,13 +72,20 @@ const film = picture(raw => {
     cover = cover + body
   }
 
+  return vec4(colour / max(cover, 0.001), clamp(cover, 0, 1))
+})
+
+const film = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  const made = ribbons.sample(p.uv)
+  const thrown = vec3(made.rgb)
+
   // Pearly on a light sheet, deeper on a dark one.
   const sheet = scene.sample(p.uv)
   const bright = sheet.r * 0.3 + sheet.g * 0.59 + sheet.b * 0.11
-  const thrown = vec3(colour / max(cover, 0.001))
   const seen = bright > 0.45 ? vec3(mix(thrown, vec3(1), 0.4)) : vec3(thrown * 0.8)
 
-  return glisten(raw.uv, v.liquid, vec4(clamp(mix(sheet.rgb, seen, clamp(cover, 0, 1) * 0.85), 0, 1), 1))
+  return glisten(raw.uv, v.liquid, vec4(clamp(mix(sheet.rgb, seen, made.a * 0.85), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, film] })
+export default shader({ fps: 30, passes: [wake, ribbons, film] })

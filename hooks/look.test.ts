@@ -69,7 +69,8 @@ test('every scene fits the limit, is pure vector, and rests without motion', () 
       expect(svg.length).toBeGreaterThan(200)
       expect(svg.includes('viewBox')).toBe(true)
       expect(svg.includes('preserveAspectRatio="xMidYMid slice"')).toBe(true)
-      expect(/<image|feImage|href|CDATA|foreignObject|data:|\\/.test(svg)).toBe(false)
+      // A link only to a part of the same drawing (the soft art's copies), never out of it.
+      expect(/<image|feImage|href="[^#]|CDATA|foreignObject|data:|\\/.test(svg)).toBe(false)
     }
     expect(preset.svg('still').includes('animation')).toBe(false)
     if (preset.kind === 'svg') {
@@ -107,7 +108,8 @@ test('the glass preview fits the limit for every backdrop, tint and strength', (
 
       expect(svg.length).toBeLessThan(131072)
       expect(svg.includes('feGaussianBlur')).toBe(true)
-      expect(/<image|feImage|href|CDATA|foreignObject|data:|\\/.test(svg)).toBe(false)
+      // A link only to a part of the same drawing (the soft art's copies), never out of it.
+      expect(/<image|feImage|href="[^#]|CDATA|foreignObject|data:|\\/.test(svg)).toBe(false)
     }
   }
 })
@@ -151,15 +153,17 @@ test('the Blur setting softens the sharp still art, and never a scene that moves
     // Cloud sky's moving clouds are the shader's own; its drawn ones show only held still.
     const motion = id === 'cloud-sky' ? 'still' : 'lively'
 
-    expect(preset.svg(motion, undefined, 12).includes('id="focus"')).toBe(true)
-    expect(preset.svg(motion).includes('id="focus"')).toBe(false)
+    expect(preset.svg(motion, undefined, 12).includes('id="focus-art"')).toBe(true)
+    expect(preset.svg(motion).includes('id="focus-art"')).toBe(false)
+    // Soft without a filter element: the app's first frames of a chat draw none.
+    expect(preset.svg(motion, undefined, 12).includes('<filter id="focus"')).toBe(false)
   }
   // Blurring a picture that moves redraws the blur every frame: those stay as drawn.
   for (const id of PRESET_IDS) {
     const lively = PRESETS[id]!.svg('lively', undefined, 12)
 
     if (lively.includes('animation:')) {
-      expect(lively.includes('id="focus"')).toBe(false)
+      expect(lively.includes('id="focus-art"')).toBe(false)
     }
   }
 })

@@ -28,12 +28,17 @@ const title = (word: string): string => word[0]!.toUpperCase() + word.slice(1)
 const dot = (colour: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="${colour}" stroke="#00000033"/></svg>`
 
+/** The `key` of the pointer size slider, which its posts arrive under. */
+export const SIZE_SLIDER = 'pointer-size'
+
 /** The settings panel: a picture of the app as set, then every setting one press away. */
 export function drawPanel($: Render[0], e: Render[1]) {
   const table = $.ui.resolve(e)
-  const { Box, Button, Input, Progress, Text } = table
+  const { Box, Button, Input, Text } = table
   // The terminal draws no pictures; it gets the same controls without them.
   const Svg = 'Svg' in table ? table.Svg : undefined
+  // The drag slider is a surface module of the mod's own; mobile and the editor draw none.
+  const Client = 'Client' in table ? table.Client : undefined
   const options = current()
   const wash = currentWash()
   const preset = PRESETS[options.backdrop as PresetId]
@@ -163,22 +168,21 @@ export function drawPanel($: Render[0], e: Render[1]) {
       <Box flexDirection="column" gap="xs">
         {heading('Pointer')}
         {row('pointer', POINTERS, options.pointer, pointer => ({ pointer }))}
-        <Box flexDirection="row" gap="sm" alignItems="center">
-          <Button key="size:less" variant="secondary" onPress={() => set({ pointerSize: Math.max(SIZE.least, current().pointerSize - SIZE.step) })}>
-            −
-          </Button>
-          <Box width={180}>
-            <Progress
-              label="Pointer size"
-              value={options.pointerSize - SIZE.least}
-              max={SIZE.most - SIZE.least}
-              valueText={`${options.pointerSize}×`}
-            />
+        {Client !== undefined ? (
+          <Box flexDirection="row" gap="sm" alignItems="center">
+            <Text size="caption" dimColor>
+              Size
+            </Text>
+            <Client key={SIZE_SLIDER} module="./slider.tsx" props={{ value: options.pointerSize, ...SIZE }} width={28} />
+            <Text size="caption">
+              {`${options.pointerSize}×`}
+            </Text>
           </Box>
-          <Button key="size:more" variant="secondary" onPress={() => set({ pointerSize: Math.min(SIZE.most, current().pointerSize + SIZE.step) })}>
-            +
-          </Button>
-        </Box>
+        ) : (
+          <Text size="caption" dimColor>
+            {`Size ${options.pointerSize}×. Type /glass size and a number from ${SIZE.least} to ${SIZE.most} to change it.`}
+          </Text>
+        )}
         <Text size="caption" dimColor>
           Glow lights the moving scenes near the pointer. Liquid drags any backdrop along behind it like water. Both rest while Motion is still.
         </Text>

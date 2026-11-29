@@ -45,16 +45,15 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const heat = picture(raw => {
-  const p = soaked(raw, v.liquid)
-  // Slow convection: the picture is read a little to one side, and the side turns.
-  const flow = vec2(
-    sin(p.uv.y * 5 + time * 0.21) + sin(p.uv.x * 3.3 - time * 0.13),
-    cos(p.uv.x * 4.2 + time * 0.17) + sin(p.uv.y * 2.7 + time * 0.11),
-  )
-  const base = scene.sample(vec2(p.uv + flow * (0.035 + 0.02 * v.lively)))
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
 
-  // A hand held near warms the spot under it, and the warmth fades as it leaves.
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
   const wide = vec2(size.x / max(size.y, 1), 1)
   let warmth = 0
 
@@ -64,7 +63,22 @@ const heat = picture(raw => {
     warmth = warmth + v.glow * exp(-far * far) * clamp(1 - near.gone, 0, 1)
   }
 
+  return vec4(warmth, 0, 0, 1)
+})
+
+const heat = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  // Slow convection: the picture is read a little to one side, and the side turns.
+  const flow = vec2(
+    sin(p.uv.y * 5 + time * 0.21) + sin(p.uv.x * 3.3 - time * 0.13),
+    cos(p.uv.x * 4.2 + time * 0.17) + sin(p.uv.y * 2.7 + time * 0.11),
+  )
+  const base = small.sample(vec2(p.uv + flow * (0.035 + 0.02 * v.lively)))
+
+  // A hand held near warms the spot under it, and the warmth fades as it leaves.
+  const warmth = touched.sample(p.uv).x
+
   return glisten(raw.uv, v.liquid, vec4(clamp(mix(base.rgb, vec3(1, 0.74, 0.3), clamp(warmth, 0, 1) * 0.4), 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, heat] })
+export default shader({ fps: 30, passes: [wake, small, touched, heat] })

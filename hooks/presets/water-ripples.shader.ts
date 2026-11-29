@@ -45,8 +45,15 @@ const soaked = (p: Pixel, amount: number) => {
 const glisten = (uv: vec2, amount: number, color: vec4): vec4 =>
   vec4(clamp(vec3(color.rgb + wake.sample(uv).w * amount), 0, 1), color.a)
 
-const water = picture(raw => {
-  const p = soaked(raw, v.liquid)
+// The scene at a quarter size, which the picture reads instead of the full one:
+// the art is drawn out of focus by more than a quarter-size texel, so nothing is
+// lost, and the picture's many reads of it cost far less.
+const small: Buffer = buffer({ scale: 0.25, filter: 'linear' }, p => scene.sample(p.uv))
+
+// What the pointer does to each spot, worked out at a quarter of the sharpness
+// and read back smooth: it changes slowly from spot to spot, and the picture
+// would otherwise run the pointers for every pixel.
+const touched: Buffer = buffer({ scale: 0.25, float: 16, filter: 'linear' }, p => {
   const wide = vec2(size.x / max(size.y, 1), 1)
   let push = vec2(0)
   let glint = 0
@@ -62,9 +69,19 @@ const water = picture(raw => {
     glint = glint + band
   }
 
+  return vec4(push, glint, 1)
+})
+
+const water = picture(raw => {
+  const p = soaked(raw, v.liquid)
+  // The rings the presses send out: which way they push the floor, and how much light.
+  const ring = touched.sample(p.uv)
+  const push = vec2(ring.xy)
+  const glint = ring.z
+
   // The slow sway of the surface, and the light it gathers on the floor.
   const sway = vec2(sin(p.uv.y * 14 + time * 0.35), cos(p.uv.x * 12 + time * 0.3))
-  const floor = scene.sample(vec2(p.uv + sway * 0.006 + push * 0.02))
+  const floor = small.sample(vec2(p.uv + sway * 0.006 + push * 0.02))
   const net =
     sin(p.uv.x * 22 + time * 0.4 + sin(p.uv.y * 9 + time * 0.2) * 2) *
     sin(p.uv.y * 19 - time * 0.3 + sin(p.uv.x * 7) * 2)
@@ -73,4 +90,4 @@ const water = picture(raw => {
   return glisten(raw.uv, v.liquid, vec4(clamp(floor.rgb + lit * lit * lit * 0.07 + glint * 0.12, 0, 1), 1))
 })
 
-export default shader({ fps: 30, passes: [wake, water] })
+export default shader({ fps: 30, passes: [wake, small, touched, water] })
