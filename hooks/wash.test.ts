@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cleanPath, parseBmp, parseWash } from './wash'
+import { cleanPath, encodedCommand, fileName, parseBmp, parseWash } from './wash'
 
 // What sips wrote for a blue desktop picture shrunk to 3 by 2: top row first, pixels as blue, green, red.
 const SIPS = 'Qk1OAAAAAAAAADYAAAAoAAAAAwAAAP7///8BABgAAAAAABIAAAATCwAAEwsAAAAAAAAAAAAA8bl69LOB8757AAAA7Klh77Bw7q9xAAAA'
@@ -23,8 +23,25 @@ test('parseWash keeps six colours and drops anything else', () => {
 })
 
 test('cleanPath takes quotes and escaped spaces off a dropped path', () => {
-  expect(cleanPath(' "/a b/c.jpg" ')).toBe('/a b/c.jpg')
-  expect(cleanPath('/a\\ b/c.jpg')).toBe('/a b/c.jpg')
+  expect(cleanPath(' "/a b/c.jpg" ', false)).toBe('/a b/c.jpg')
+  expect(cleanPath('/a\\ b/c.jpg', false)).toBe('/a b/c.jpg')
+})
+
+test('cleanPath keeps the backslashes of a Windows path', () => {
+  expect(cleanPath('C:\\Users\\me\\my beach.jpg', true)).toBe('C:\\Users\\me\\my beach.jpg')
+  expect(cleanPath(' "C:\\Users\\me\\my beach.jpg" ', true)).toBe('C:\\Users\\me\\my beach.jpg')
+})
+
+test('fileName finds the name after either kind of folder divider', () => {
+  expect(fileName('/Users/me/beach.jpg')).toBe('beach.jpg')
+  expect(fileName('C:\\Users\\me\\my beach.jpg')).toBe('my beach.jpg')
+})
+
+test('encodedCommand spells a script the way PowerShell -EncodedCommand reads it', () => {
+  // [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(...)) gives these.
+  expect(encodedCommand('dir')).toBe('ZABpAHIA')
+  expect(encodedCommand('ab')).toBe('YQBiAA==')
+  expect(encodedCommand("'é'")).toBe('JwDpACcA')
 })
 
 // What sips wrote for a PNG with transparency: 32 bits a pixel, with colour masks.

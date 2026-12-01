@@ -1,5 +1,5 @@
 // Photo wash: six colours read from the person's own photo. The photo is
-// shrunk on this Mac to 3 by 2 pixels; nothing of it is kept or sent anywhere.
+// shrunk on this computer to 3 by 2 pixels; nothing of it is kept or sent anywhere.
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
@@ -28,7 +28,7 @@ const bytesOf = (base64: string): number[] => {
 export const COLUMNS = 3
 export const ROWS = 2
 
-/** Reads a 3 by 2 BMP as sips writes it (24 or 32 bits a pixel): six `#rrggbb`, top-left to bottom-right. */
+/** Reads a 3 by 2 BMP as sips or Windows writes it (24 or 32 bits a pixel): six `#rrggbb`, top-left to bottom-right. */
 export const parseBmp = (base64: string): string[] => {
   const b = bytesOf(base64)
   const u32 = (at: number): number => (b[at]! | (b[at + 1]! << 8) | (b[at + 2]! << 16) | (b[at + 3]! << 24)) >>> 0
@@ -74,10 +74,43 @@ export const parseWash = (stored: unknown): readonly string[] | undefined =>
     ? (stored as string[])
     : undefined
 
-/** The path as typed or dropped in: quotes and the backslashes before spaces removed. */
-export const cleanPath = (typed: string): string => {
+/**
+ * The path as typed or dropped in, with the quotes around it taken off. On a
+ * Mac the backslashes before spaces go too; on Windows a backslash divides folders.
+ */
+export const cleanPath = (typed: string, isWindows: boolean): string => {
   const path = typed.trim()
   const quoted = /^(['"])(.*)\1$/.exec(path)
 
-  return quoted !== null ? quoted[2]! : path.replace(/\\(.)/g, '$1')
+  if (quoted !== null) {
+    return quoted[2]!
+  }
+
+  return isWindows ? path : path.replace(/\\(.)/g, '$1')
+}
+
+/** The file's own name, after the last folder divider. */
+export const fileName = (path: string): string => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
+
+/** A PowerShell script as `-EncodedCommand` takes it: UTF-16 (little end first) in base64, so no quote can be misread. */
+export const encodedCommand = (script: string): string => {
+  const bytes: number[] = []
+
+  for (let at = 0; at < script.length; at++) {
+    const unit = script.charCodeAt(at)
+
+    bytes.push(unit & 0xff, unit >> 8)
+  }
+  let out = ''
+
+  for (let at = 0; at < bytes.length; at += 3) {
+    const [a, b, c] = [bytes[at]!, bytes[at + 1], bytes[at + 2]]
+    const held = (a << 16) | ((b ?? 0) << 8) | (c ?? 0)
+
+    out += BASE64[held >> 18]! + BASE64[(held >> 12) & 63]!
+    out += b === undefined ? '=' : BASE64[(held >> 6) & 63]!
+    out += c === undefined ? '=' : BASE64[held & 63]!
+  }
+
+  return out
 }

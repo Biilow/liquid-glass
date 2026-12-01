@@ -53,7 +53,8 @@ const mountRipples = ($: Engine) =>
 
 // Stands for the engine beneath the mod; `kept` is the mod's store, holding
 // at first what an earlier session saved. Returns it, to read what was written.
-const start = async ($: Engine, on: On, kept: Record<string, unknown>) => {
+const start = async ($: Engine, on: On, kept: Record<string, unknown>, platform = 'macos') => {
+  on('session.info', () => ({ value: { platform } as never }))
   on('store.get', (_, e) => ({ value: kept[e.key] }))
   on('store.set', (_, e) => {
     kept[e.key] = e.value
@@ -317,10 +318,11 @@ test('/glass-photo reads six colours, switches to Photo wash and draws them', as
   const ran: string[][] = []
 
   on('fs.exists', () => ({ value: true }))
+  on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/Users/me' : undefined }))
   on('process.run', (_, e) => {
     ran.push([...e.argv])
 
-    return { value: { exitCode: 0, stdout: '/Users/me', stderr: '' } as never }
+    return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
   })
   on('fs.write', () => ({ value: undefined }))
   on('fs.read', () => ({ value: { base64: SIPS } }))
@@ -328,8 +330,8 @@ test('/glass-photo reads six colours, switches to Photo wash and draws them', as
   const answer = await $.command.run({ command: 'glass-photo', args: '~/Pictures/my\\ beach.jpg' } as never)
 
   expect(answer.text).toBe('Photo wash set from my beach.jpg.')
-  expect(ran[1]?.[0]).toBe('/usr/bin/sips')
-  expect(ran[1]?.includes('/Users/me/Pictures/my beach.jpg')).toBe(true)
+  expect(ran[0]?.[0]).toBe('/usr/bin/sips')
+  expect(ran[0]?.includes('/Users/me/Pictures/my beach.jpg')).toBe(true)
   expect(kept.wash).toEqual(['#7ab9f1', '#81b3f4', '#7bbef3', '#61a9ec', '#70b0ef', '#71afee'])
   expect((kept.options as { backdrop: string }).backdrop).toBe('photo-wash')
   const ui = await $.ui.mount({
@@ -417,5 +419,75 @@ test('Choose a photo opens the chooser and reads the photo picked; cancelling ch
   await ui.press({ key: 'photo:choose' })
   expect((kept.options as { backdrop: string }).backdrop).toBe('photo-wash')
   expect(await ui.find({ type: 'Text', text: 'Photo wash set from beach.jpg.' })).toBeDefined()
+  await ui.unmount()
+})
+
+// What Windows' drawing library writes for the same blue picture: 24 bits, bottom row first.
+const GDI = 'Qk1OAAAAAAAAADYAAAAoAAAAAwAAAAIAAAABABgAAAAAABgAAADEDgAAxA4AAAAAAAAAAAAA7Klh77Bw7q9xAAAA8bl69LOB8757AAAA'
+
+test('on Windows /glass-photo shrinks the photo with PowerShell, the paths kept out of the script', async ($, on) => {
+  const ran: { argv: string[]; env?: Record<string, string> }[] = []
+
+  on('fs.exists', () => ({ value: true }))
+  on('env.get', (_, e) => ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\me' : e.name === 'SystemRoot' ? 'C:\\Windows' : undefined }))
+  on('process.run', (_, e) => {
+    ran.push({ argv: [...e.argv], env: e.init?.env })
+
+    return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
+  })
+  on('fs.write', () => ({ value: undefined }))
+  on('fs.read', () => ({ value: { base64: GDI } }))
+  const kept = await start($, on, {}, 'windows')
+  const answer = await $.command.run({ command: 'glass-photo', args: '~\\Pictures\\my beach.jpg' } as never)
+
+  expect(answer.text).toBe('Photo wash set from my beach.jpg.')
+  expect(ran[0]?.argv[0]).toBe('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')
+  expect(ran[0]?.argv.includes('-EncodedCommand')).toBe(true)
+  expect(ran[0]?.argv.some(one => one.includes('beach'))).toBe(false)
+  expect(ran[0]?.env?.LG_PHOTO).toBe('C:\\Users\\me\\Pictures\\my beach.jpg')
+  expect(kept.wash).toEqual(['#7ab9f1', '#81b3f4', '#7bbef3', '#61a9ec', '#70b0ef', '#71afee'])
+  expect((kept.options as { backdrop: string }).backdrop).toBe('photo-wash')
+})
+
+test('on Windows Choose a photo opens the Windows chooser', async ($, on) => {
+  const ran: string[][] = []
+
+  on('fs.exists', () => ({ value: true }))
+  on('fs.write', () => ({ value: undefined }))
+  on('env.get', (_, e) => ({ value: e.name === 'SystemRoot' ? 'C:\\Windows' : undefined }))
+  on('process.run', (_, e) => {
+    ran.push([...e.argv])
+
+    return { value: { exitCode: 0, stdout: ran.length === 1 ? 'C:\\Users\\me\\beach.jpg' : '', stderr: '' } as never }
+  })
+  on('fs.read', () => ({ value: { base64: GDI } }))
+  const kept = await start($, on, {}, 'windows')
+  const ui = await $.ui.mount(PANEL)
+
+  await ui.press({ key: 'photo:choose' })
+  expect(ran[0]?.[0]?.endsWith('powershell.exe')).toBe(true)
+  expect(ran.some(argv => argv[0] === '/usr/bin/osascript')).toBe(false)
+  expect((kept.options as { backdrop: string }).backdrop).toBe('photo-wash')
+  expect(await ui.find({ type: 'Text', text: 'Photo wash set from beach.jpg.' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('on Linux Photo wash says where it works and runs nothing', async ($, on) => {
+  let runs = 0
+
+  on('process.run', () => {
+    runs++
+
+    return { value: { exitCode: 0, stdout: '', stderr: '' } as never }
+  })
+  const kept = await start($, on, {}, 'linux')
+  const answer = await $.command.run({ command: 'glass-photo', args: '~/beach.jpg' } as never)
+  const ui = await $.ui.mount(PANEL)
+
+  await ui.press({ key: 'photo:choose' })
+  expect(answer.text).toBe('Photo wash reads photos on macOS and Windows only.')
+  expect(await ui.find({ type: 'Text', text: answer.text ?? '' })).toBeDefined()
+  expect(runs).toBe(0)
+  expect(kept.wash).toBeUndefined()
   await ui.unmount()
 })
